@@ -114,7 +114,7 @@ import { AuthService } from '../../../core/auth/auth.service';
           </p>
 
           <p class="text-center mt-8" style="color:#9ca3af;font-size:11px;">
-            © {{ currentYear }} Riadh MNASRI
+            © {{ currentYear }} <a href="https://riadh-mnasri.pro" style="color:inherit;">Riadh MNASRI</a>
           </p>
         </div>
       </div>
