@@ -1,13 +1,14 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ServerWakeBannerComponent } from '../components/server-wake-banner.component';
 
 @Component({
   selector: 'app-sign-in',
@@ -20,7 +21,8 @@ import { AuthService } from '../../../core/auth/auth.service';
     MatInputModule,
     MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    ServerWakeBannerComponent
   ],
   template: `
     <div class="min-h-screen flex" style="background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 40%, #7c3aed 70%, #a855f7 100%);">
@@ -61,6 +63,8 @@ import { AuthService } from '../../../core/auth/auth.service';
           <h2 class="text-3xl font-extrabold text-gray-900 mb-1">Bon retour ! 👋</h2>
           <p class="text-gray-500 mb-8">Connecte-toi pour voir tes tâches du jour.</p>
 
+          <app-server-wake-banner />
+
           <div *ngIf="error"
                class="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm mb-4">
             <mat-icon class="text-red-500" style="font-size:18px;width:18px;height:18px;">error_outline</mat-icon>
@@ -99,12 +103,12 @@ import { AuthService } from '../../../core/auth/auth.service';
             <button
               mat-raised-button
               type="submit"
-              [disabled]="form.invalid || loading"
+              [disabled]="form.invalid || loading || waking()"
               class="py-3 rounded-xl font-bold text-base"
-              style="background: linear-gradient(135deg, #6d28d9, #a855f7); color: white; box-shadow: 0 4px 20px rgba(109,40,217,0.4);">
+              style="min-height:44px; background: linear-gradient(135deg, #6d28d9, #a855f7); color: white; box-shadow: 0 4px 20px rgba(109,40,217,0.4);">
               <mat-spinner *ngIf="loading" diameter="18" class="inline-block mr-2"
                            style="display:inline-block;vertical-align:middle;"></mat-spinner>
-              {{ loading ? 'Connexion...' : 'Se connecter 🚀' }}
+              {{ waking() ? 'Réveil du serveur…' : loading ? 'Connexion...' : 'Se connecter 🚀' }}
             </button>
           </form>
 
@@ -126,6 +130,27 @@ export class SignInComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  protected readonly waking = computed(() => this.authService.serverState() === 'waking');
+
+  constructor() {
+    // Someone still logged in lands here only while the backend wakes up:
+    // send them back to the page they asked for as soon as it answers.
+    effect(() => {
+      if (this.authService.isAuthenticated()) this.openRequestedPage();
+    });
+    if (!this.authService.isAnonymous()) {
+      void this.authService.ensureAuthChecked();
+    }
+  }
+
+  private openRequestedPage(): void {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    // Internal paths only, never "//other-site".
+    const isInternal = !!returnUrl && /^\/(?![/\\])/.test(returnUrl);
+    void this.router.navigateByUrl(isInternal ? returnUrl : '/dashboard');
+  }
 
   form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
@@ -142,7 +167,7 @@ export class SignInComponent {
     this.error = null;
     const { email, password } = this.form.value;
     this.authService.signIn({ email: email!, password: password! }).subscribe({
-      next: () => this.router.navigate(['/dashboard']),
+      next: () => this.openRequestedPage(),
       error: (err) => {
         this.loading = false;
         this.error = err.status === 401

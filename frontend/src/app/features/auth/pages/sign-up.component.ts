@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,6 +9,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ServerWakeBannerComponent } from '../components/server-wake-banner.component';
 
 @Component({
   selector: 'app-sign-up',
@@ -22,7 +23,8 @@ import { AuthService } from '../../../core/auth/auth.service';
     MatButtonModule,
     MatCardModule,
     MatIconModule,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    ServerWakeBannerComponent
   ],
   template: `
     <div class="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -37,6 +39,8 @@ import { AuthService } from '../../../core/auth/auth.service';
 
         <mat-card-content>
           <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4">
+
+            <app-server-wake-banner lang="en" />
 
             <div *ngIf="error" class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
               {{ error }}
@@ -63,9 +67,9 @@ import { AuthService } from '../../../core/auth/auth.service';
             </mat-form-field>
 
             <button mat-raised-button color="primary" type="submit"
-                    [disabled]="form.invalid || loading" class="py-2">
+                    [disabled]="form.invalid || loading || waking()" class="py-2" style="min-height:44px;">
               <mat-spinner *ngIf="loading" diameter="20" class="inline-block mr-2"></mat-spinner>
-              {{ loading ? 'Creating account...' : 'Create account' }}
+              {{ waking() ? 'Waking the server…' : loading ? 'Creating account...' : 'Create account' }}
             </button>
           </form>
         </mat-card-content>
@@ -84,6 +88,14 @@ export class SignUpComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+
+  protected readonly waking = computed(() => this.authService.serverState() === 'waking');
+
+  constructor() {
+    if (!this.authService.isAnonymous()) {
+      void this.authService.ensureAuthChecked();
+    }
+  }
 
   form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],

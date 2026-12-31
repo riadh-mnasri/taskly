@@ -13,6 +13,8 @@
 - **App:** https://taskly-frontend-brown.vercel.app
 - **API:** https://taskly-backend-4nh4.onrender.com (health: `/actuator/health`, docs: `/swagger-ui.html`)
 
+The API runs on Render's free tier and falls asleep when idle. The first visit can take up to 4 minutes; the sign-in page shows the wake-up progress and unlocks by itself.
+
 **Demo credentials:**
 - Email: `demo@taskly.app`
 - Password: `Demo1234!`
